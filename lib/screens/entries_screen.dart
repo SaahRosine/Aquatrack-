@@ -27,7 +27,7 @@ class _EntriesScreenState extends State<EntriesScreen> {
       padding: const EdgeInsets.all(16),
       children: [
         DropdownButtonFormField<String>(
-          value: project.id,
+          initialValue: project.id,
           decoration: InputDecoration(labelText: s.tr('Select Project', 'Choisir un projet'), border: const OutlineInputBorder()),
           items: active.map((p) => DropdownMenuItem(value: p.id, child: Text(p.name))).toList(),
           onChanged: (v) => setState(() => _selectedProjectId = v),

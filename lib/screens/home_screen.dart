@@ -90,7 +90,7 @@ class HomeScreen extends StatelessWidget {
                   child: Image.network(
                     fish['img']!,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
+                    errorBuilder: (_, _, _) => Container(
                       color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                       child: const Center(child: Icon(Icons.set_meal_rounded, size: 48)),
                     ),

@@ -8,6 +8,10 @@ class OverviewScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = service;
+    final totalFeed = s.activeProjects.fold<double>(0, (sum, p) => sum + p.totalFeedKg);
+    final totalWeightGain = s.activeProjects.fold<double>(0, (sum, p) => sum + p.totalWeightGainKg);
+    final avgFcr = totalWeightGain > 0 ? totalFeed / totalWeightGain : null;
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -38,11 +42,26 @@ class OverviewScreen extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 10),
-        _StatCard(
-          label: s.tr('Net Profit', 'Bénéfice net'),
-          value: '${s.netProfit.toStringAsFixed(0)} FCFA',
-          icon: Icons.account_balance_wallet_rounded,
-          color: Theme.of(context).colorScheme.primary,
+        Row(
+          children: [
+            Expanded(
+              child: _StatCard(
+                label: s.tr('Net Profit', 'Bénéfice net'),
+                value: '${s.netProfit.toStringAsFixed(0)} FCFA',
+                icon: Icons.account_balance_wallet_rounded,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _StatCard(
+                label: s.tr('Avg. FCR', 'FCR Moyen'),
+                value: avgFcr != null ? avgFcr.toStringAsFixed(2) : '—',
+                icon: Icons.scale_rounded,
+                color: Colors.teal,
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 16),
         Text(
@@ -56,7 +75,9 @@ class OverviewScreen extends StatelessWidget {
             child: ListTile(
               leading: const CircleAvatar(child: Icon(Icons.water_rounded)),
               title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text('${p.location} • ${p.currentFishCount} fish'),
+              subtitle: Text(
+                '${p.location} • ${p.currentFishCount} fish • FCR: ${p.fcr != null ? p.fcr!.toStringAsFixed(2) : 'N/A'}',
+              ),
               trailing: Text(
                 '${p.netProfit >= 0 ? '+' : ''}${p.netProfit.toStringAsFixed(0)}',
                 style: TextStyle(
