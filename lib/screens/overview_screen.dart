@@ -1,119 +1,99 @@
 import 'package:flutter/material.dart';
-import '../models/farm_models.dart';
 import '../services/mock_farm_service.dart';
-import '../theme/app_colors.dart';
-import '../widgets/shared_widgets.dart';
 
 class OverviewScreen extends StatelessWidget {
-  final Function(ActiveScreen) onNavigate;
-  const OverviewScreen({super.key, required this.onNavigate});
+  final MockFarmService service;
+  const OverviewScreen({super.key, required this.service});
 
   @override
   Widget build(BuildContext context) {
-    final pond = FarmService.activePond;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final s = service;
+    return ListView(
+      padding: const EdgeInsets.all(16),
       children: [
-        const KickerText('YOUR FARM AT A GLANCE'),
-        PageTitle(pond.name),
-        Text('${pond.species} · ${pond.cycle} · Jun 1–14',
-            style: const TextStyle(color: AppColors.textMuted)),
-        const SizedBox(height: 16),
-
-        // Hero Card
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [AppColors.heroGradientStart, AppColors.lightBlueBg],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.water, size: 44, color: AppColors.primaryBlue),
-              SizedBox(height: 14),
-              Text(
-                'FROM POND TO HARVEST',
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primaryBlue),
-              ),
-              SizedBox(height: 4),
-              Text(
-                'Fish farming, made clearer.',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.textDark),
-              ),
-              SizedBox(height: 4),
-              Text(
-                'Track stock, log daily care, and spot changes before harvest.',
-                style: TextStyle(fontSize: 13, color: Color(0xFF334155)),
-              ),
-            ],
-          ),
+        Text(
+          s.tr('Mini Dashboard', 'Mini Tableau de bord'),
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
         ),
-        const SizedBox(height: 20),
-
-        const SectionHeader(left: 'Stock movement', right: 'Jun 1–14'),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         Row(
           children: [
             Expanded(
-              child: GestureDetector(
-                onTap: () => onNavigate(ActiveScreen.gain),
-                child: _metricCard('Gain', '+320', 'fish added', AppColors.gainGreen, Icons.north_east),
+              child: _StatCard(
+                label: s.tr('Total Gain', 'Gains totaux'),
+                value: '${s.totalGain.toStringAsFixed(0)} FCFA',
+                icon: Icons.trending_up_rounded,
+                color: Colors.green,
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             Expanded(
-              child: GestureDetector(
-                onTap: () => onNavigate(ActiveScreen.loss),
-                child: _metricCard('Loss', '-24', 'fish lost', AppColors.lossRed, Icons.south_east),
+              child: _StatCard(
+                label: s.tr('Total Loss', 'Pertes totales'),
+                value: '${s.totalLoss.toStringAsFixed(0)} FCFA',
+                icon: Icons.trending_down_rounded,
+                color: Colors.red,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 20),
-
-        const SectionHeader(left: 'Latest entry', right: 'Jun 14'),
         const SizedBox(height: 10),
-        const RecordTile(
-          title: 'Morning feed',
-          subtitle: 'Pond North · 08:00',
-          trailing: '12 kg',
-          valueColor: AppColors.primaryBlue,
-          icon: Icons.receipt_long,
+        _StatCard(
+          label: s.tr('Net Profit', 'Bénéfice net'),
+          value: '${s.netProfit.toStringAsFixed(0)} FCFA',
+          icon: Icons.account_balance_wallet_rounded,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+        const SizedBox(height: 16),
+        Text(
+          s.tr('Active Projects (${s.activeProjects.length})', 'Projets actifs (${s.activeProjects.length})'),
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        ...s.activeProjects.map(
+          (p) => Card(
+            margin: const EdgeInsets.only(bottom: 10),
+            child: ListTile(
+              leading: const CircleAvatar(child: Icon(Icons.water_rounded)),
+              title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text('${p.location} • ${p.currentFishCount} fish'),
+              trailing: Text(
+                '${p.netProfit >= 0 ? '+' : ''}${p.netProfit.toStringAsFixed(0)}',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: p.netProfit >= 0 ? Colors.green : Colors.red,
+                ),
+              ),
+            ),
+          ),
         ),
       ],
     );
   }
+}
 
-  Widget _metricCard(String title, String value, String sub, Color color, IconData arrow) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.borderLight),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-              Icon(arrow, size: 16, color: color),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(value, style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: color)),
-          const SizedBox(height: 4),
-          Text(sub, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-        ],
+class _StatCard extends StatelessWidget {
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color color;
+  const _StatCard({required this.label, required this.value, required this.icon, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: color),
+            const SizedBox(height: 8),
+            Text(label, style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 2),
+            Text(value, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          ],
+        ),
       ),
     );
   }

@@ -1,106 +1,94 @@
 import 'package:flutter/material.dart';
-import '../models/farm_models.dart';
-import '../theme/app_colors.dart';
-import '../widgets/shared_widgets.dart';
+import '../services/mock_farm_service.dart';
 
-class AiAssistantScreen extends StatelessWidget {
-  final Function(ActiveScreen) onNavigate;
-  const AiAssistantScreen({super.key, required this.onNavigate});
+class AiAssistantScreen extends StatefulWidget {
+  final MockFarmService service;
+  const AiAssistantScreen({super.key, required this.service});
+
+  @override
+  State<AiAssistantScreen> createState() => _AiAssistantScreenState();
+}
+
+class _AiAssistantScreenState extends State<AiAssistantScreen> {
+  final TextEditingController _ctrl = TextEditingController();
+  final List _messages = [
+    {
+      'role': 'ai',
+      'text': 'Hi! Ask me about fish feeding, water pH, temperature, or mortality.',
+    },
+  ];
+
+  void _send(String text) {
+    final clean = text.trim();
+    if (clean.isEmpty) return;
+    setState(() {
+      _messages.add({'role': 'user', 'text': clean});
+      _messages.add({
+        'role': 'ai',
+        'text': 'Good check! Keep water pH between 6.5 and 8.0 and log daily mortality in Entries.',
+      });
+    });
+    _ctrl.clear();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const KickerText('AQUATRACK HELP'),
-        const PageTitle('AI assistant'),
-        const Text(
-          'Ask about your records or get help with daily fish farm tasks.',
-          style: TextStyle(color: AppColors.textMuted),
-        ),
-        const SizedBox(height: 12),
-
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: AppColors.lightBlueBg,
-            borderRadius: BorderRadius.circular(12),
+    final s = widget.service;
+    return Scaffold(
+      appBar: AppBar(title: Text(s.tr('AI Assistant', 'Assistant IA'))),
+      body: Column(
+        children: [
+          Expanded(
+            child: ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: _messages.length,
+              itemBuilder: (_, i) {
+                final m = _messages[i];
+                final isUser = m['role'] == 'user';
+                return Align(
+                  alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+                  child: Card(
+                    color: isUser
+                        ? Theme.of(context).colorScheme.primaryContainer
+                        : null,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(m['text'] ?? ''),
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
-          child: const Text(
-            'SAMPLE CONVERSATION',
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primaryBlue),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _ctrl,
+                    decoration: InputDecoration(
+                      hintText: s.tr('Ask anything...', 'Posez une question...'),
+                      border: const OutlineInputBorder(),
+                    ),
+                    onSubmitted: _send,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  icon: const Icon(Icons.send_rounded),
+                  onPressed: () => _send(_ctrl.text),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 12),
-
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.lightBlueBg.withOpacity(0.55),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              KickerText('YOU'),
-              SizedBox(height: 4),
-              Text(
-                'What should I check before the next feeding?',
-                style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.borderLight),
-          ),
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              KickerText('AQUATRACK ASSISTANT'),
-              SizedBox(height: 6),
-              Text(
-                'Check the latest temperature and dissolved oxygen first, then watch how actively the fish are feeding.',
-                style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textDark),
-              ),
-              SizedBox(height: 8),
-              Text(
-                'Your last log shows 12 kg of feed at 08:00. Use it as a reference and record any changes in appetite.',
-                style: TextStyle(fontSize: 13, color: Color(0xFF475569)),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        _softActionButton('Open water parameters', () => onNavigate(ActiveScreen.parameters)),
-        const SizedBox(height: 8),
-        _softActionButton('See feeding entries', () => onNavigate(ActiveScreen.entries)),
-      ],
-    );
-  }
-
-  Widget _softActionButton(String label, VoidCallback onTap) {
-    return SizedBox(
-      width: double.infinity,
-      child: ElevatedButton(
-        onPressed: onTap,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.lightBlueBg.withOpacity(0.75),
-          foregroundColor: AppColors.primaryBlue,
-          elevation: 0,
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-        child: Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
+        ],
       ),
     );
   }
