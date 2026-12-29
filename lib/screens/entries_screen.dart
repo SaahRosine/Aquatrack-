@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/farm_models.dart';
 import '../services/mock_farm_service.dart';
+import '../services/report_export_service.dart';
 
 class EntriesScreen extends StatefulWidget {
   final MockFarmService service;
@@ -37,21 +38,33 @@ class _EntriesScreenState extends State<EntriesScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.all(16),
-            child: DropdownButtonFormField<String>(
-              initialValue: selectedProject.id,
-              decoration: InputDecoration(
-                labelText: s.tr('Select Pond / Project', 'Sélectionner un bassin'),
-                border: const OutlineInputBorder(),
-              ),
-              items: projects
-                  .map(
-                    (p) => DropdownMenuItem(
-                      value: p.id,
-                      child: Text(p.name),
+            child: Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    initialValue: selectedProject.id,
+                    decoration: InputDecoration(
+                      labelText: s.tr('Select Pond / Project', 'Sélectionner un bassin'),
+                      border: const OutlineInputBorder(),
                     ),
-                  )
-                  .toList(),
-              onChanged: (val) => setState(() => _selectedProjectId = val),
+                    items: projects
+                        .map(
+                          (p) => DropdownMenuItem(
+                            value: p.id,
+                            child: Text(p.name),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (val) => setState(() => _selectedProjectId = val),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  icon: const Icon(Icons.ios_share_rounded),
+                  tooltip: s.tr('Export Report', 'Exporter le rapport'),
+                  onPressed: () => _showExportPicker(context, selectedProject),
+                ),
+              ],
             ),
           ),
           Padding(
@@ -139,6 +152,53 @@ class _EntriesScreenState extends State<EntriesScreen> {
         onPressed: () => _showAddEntryDialog(context, selectedProject),
         icon: const Icon(Icons.add),
         label: Text(s.tr('Add Entry', 'Ajouter')),
+      ),
+    );
+  }
+
+  void _showExportPicker(BuildContext context, FarmProject project) {
+    final s = widget.service;
+
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(
+                s.tr('Export Report Format', 'Format d\'exportation'),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
+              subtitle: Text(project.name),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.picture_as_pdf_rounded, color: Colors.red),
+              title: Text(s.tr('Export as PDF', 'Exporter en PDF')),
+              subtitle: Text(
+                s.tr('Printable summary for banks & loans', 'Résumé imprimable'),
+              ),
+              onTap: () {
+                Navigator.pop(ctx);
+                ReportExportService.exportProjectPdf(project);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.table_chart_rounded, color: Colors.green),
+              title: Text(s.tr('Export as CSV / Sheets', 'Exporter en CSV / Sheets')),
+              subtitle: Text(
+                s.tr('Opens in Excel & Google Sheets', 'Compatible Excel & Google Sheets'),
+              ),
+              onTap: () {
+                Navigator.pop(ctx);
+                ReportExportService.exportProjectCsv(project);
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
       ),
     );
   }
