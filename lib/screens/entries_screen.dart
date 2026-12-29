@@ -16,138 +16,302 @@ class _EntriesScreenState extends State<EntriesScreen> {
   @override
   Widget build(BuildContext context) {
     final s = widget.service;
-    final active = s.activeProjects;
-    if (active.isEmpty) {
-      return Center(child: Text(s.tr('No active projects. Tap + to create one.', 'Aucun projet actif. Appuyez sur + pour en créer un.')));
-    }
-    _selectedProjectId ??= active.first.id;
-    final project = active.firstWhere((p) => p.id == _selectedProjectId, orElse: () => active.first);
+    final projects = s.activeProjects;
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        DropdownButtonFormField<String>(
-          initialValue: project.id,
-          decoration: InputDecoration(labelText: s.tr('Select Project', 'Choisir un projet'), border: const OutlineInputBorder()),
-          items: active.map((p) => DropdownMenuItem(value: p.id, child: Text(p.name))).toList(),
-          onChanged: (v) => setState(() => _selectedProjectId = v),
+    if (projects.isEmpty) {
+      return Center(
+        child: Text(
+          s.tr('No active projects yet.', 'Aucun projet actif pour le moment.'),
         ),
-        const SizedBox(height: 12),
-        // Cumulative Daily Gain & Loss Widget
-        Card(
-          child: Padding(
+      );
+    }
+
+    _selectedProjectId ??= projects.first.id;
+    final selectedProject = projects.firstWhere(
+      (p) => p.id == _selectedProjectId,
+      orElse: () => projects.first,
+    );
+
+    return Scaffold(
+      body: Column(
+        children: [
+          Padding(
             padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(s.tr('Cumulative Progress', 'Progression cumulée'), style: const TextStyle(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
-                Text('${s.tr('Fish Remaining', 'Poissons restants')}: ${project.currentFishCount} (${project.totalDead} dead, ${project.totalSold} sold, ${project.totalAdded} added)'),
-                const SizedBox(height: 6),
-                Text('${s.tr('Total Gain', 'Gains')}: +${project.totalGain.toStringAsFixed(0)} FCFA', style: const TextStyle(color: Colors.green)),
-                Text('${s.tr('Total Loss', 'Pertes')}: -${project.totalLoss.toStringAsFixed(0)} FCFA', style: const TextStyle(color: Colors.red)),
-                const Divider(),
-                Text(
-                  '${s.tr('Running Net Balance', 'Solde net actuel')}: ${project.netProfit.toStringAsFixed(0)} FCFA',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: () => _addDailyEntryDialog(context, s, project),
-                        icon: const Icon(Icons.add_rounded),
-                        label: Text(s.tr('Add Daily Entry', 'Entrée du jour')),
-                      ),
+            child: DropdownButtonFormField<String>(
+              initialValue: selectedProject.id,
+              decoration: InputDecoration(
+                labelText: s.tr('Select Pond / Project', 'Sélectionner un bassin'),
+                border: const OutlineInputBorder(),
+              ),
+              items: projects
+                  .map(
+                    (p) => DropdownMenuItem(
+                      value: p.id,
+                      child: Text(p.name),
                     ),
-                    const SizedBox(width: 8),
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        s.archiveProject(project.id);
-                        setState(() => _selectedProjectId = null);
-                      },
-                      icon: const Icon(Icons.archive_outlined),
-                      label: Text(s.tr('Archive', 'Archiver')),
+                  )
+                  .toList(),
+              onChanged: (val) => setState(() => _selectedProjectId = val),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Card(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _MiniMetric(
+                      label: s.tr('Fish Count', 'Poissons'),
+                      value: '${selectedProject.currentFishCount}',
+                    ),
+                    _MiniMetric(
+                      label: s.tr('Feed (kg)', 'Aliment (kg)'),
+                      value: selectedProject.totalFeedKg.toStringAsFixed(1),
+                    ),
+                    _MiniMetric(
+                      label: s.tr('Gain (kg)', 'Gain (kg)'),
+                      value: selectedProject.totalWeightGainKg.toStringAsFixed(1),
+                    ),
+                    _MiniMetric(
+                      label: 'FCR',
+                      value: selectedProject.fcr != null
+                          ? selectedProject.fcr!.toStringAsFixed(2)
+                          : '—',
                     ),
                   ],
                 ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        ...project.entries.map(
-          (e) => Card(
-            margin: const EdgeInsets.only(bottom: 8),
-            child: ListTile(
-              title: Text('${e.date.day}/${e.date.month}/${e.date.year} • pH ${e.phLevel} • ${e.temperatureC}°C'),
-              subtitle: Text('Added: ${e.fishAdded} | Sold: ${e.fishSold} | Dead: ${e.fishDead} | Feed: ${e.feedKgBought}kg'),
-              trailing: Text(
-                '+${e.dailyGain.toStringAsFixed(0)} / -${e.dailyLoss.toStringAsFixed(0)}',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
               ),
             ),
           ),
-        ),
-      ],
+          const SizedBox(height: 8),
+          Expanded(
+            child: selectedProject.entries.isEmpty
+                ? Center(
+                    child: Text(
+                      s.tr(
+                        'No daily entries logged yet.',
+                        'Aucune entrée quotidienne enregistrée.',
+                      ),
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: selectedProject.entries.length,
+                    itemBuilder: (context, index) {
+                      final e = selectedProject.entries[index];
+                      final net = e.dailyGain - e.dailyLoss;
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        child: ListTile(
+                          leading: const CircleAvatar(
+                            child: Icon(Icons.assignment_rounded),
+                          ),
+                          title: Text(
+                            '${e.date.day}/${e.date.month}/${e.date.year} • ${e.feedKgBought.toStringAsFixed(1)} kg feed',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Text(
+                            'Gain: ${e.fishWeightGainKg.toStringAsFixed(1)} kg • '
+                            'Dead: ${e.fishDead} • '
+                            'pH: ${e.phLevel.toStringAsFixed(1)} • '
+                            '${e.temperatureC.toStringAsFixed(1)}°C'
+                            '${e.note.isNotEmpty ? '\n${e.note}' : ''}',
+                          ),
+                          isThreeLine: e.note.isNotEmpty,
+                          trailing: Text(
+                            '${net >= 0 ? '+' : ''}${net.toStringAsFixed(0)}',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: net >= 0 ? Colors.green : Colors.red,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _showAddEntryDialog(context, selectedProject),
+        icon: const Icon(Icons.add),
+        label: Text(s.tr('Add Entry', 'Ajouter')),
+      ),
     );
   }
 
-  void _addDailyEntryDialog(BuildContext context, MockFarmService s, FarmProject project) {
-    final addedCtrl = TextEditingController(text: '0');
-    final soldCtrl = TextEditingController(text: '0');
-    final deadCtrl = TextEditingController(text: '0');
-    final feedCtrl = TextEditingController(text: '0');
+  void _showAddEntryDialog(BuildContext context, FarmProject project) {
+    final s = widget.service;
+    final feedCtrl = TextEditingController();
+    final weightGainCtrl = TextEditingController();
+    final fishAddedCtrl = TextEditingController(text: '0');
+    final fishSoldCtrl = TextEditingController(text: '0');
+    final fishDeadCtrl = TextEditingController(text: '0');
     final phCtrl = TextEditingController(text: project.targetPh.toString());
     final tempCtrl = TextEditingController(text: project.targetTempC.toString());
     final gainCtrl = TextEditingController(text: '0');
     final lossCtrl = TextEditingController(text: '0');
+    final noteCtrl = TextEditingController();
 
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
-        title: Text(s.tr('Log Daily Entry', 'Enregistrer le jour')),
+      builder: (ctx) => AlertDialog(
+        title: Text(s.tr('Add Daily Entry', 'Nouvelle entrée')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(controller: addedCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: s.tr('Fish Added / Bought', 'Poissons ajoutés'))),
-              TextField(controller: soldCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: s.tr('Fish Sold', 'Poissons vendus'))),
-              TextField(controller: deadCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: s.tr('Fish Dead', 'Poissons morts'))),
-              TextField(controller: feedCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: s.tr('Feed Bought (kg)', 'Aliment acheté (kg)'))),
-              TextField(controller: phCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Water pH')),
-              TextField(controller: tempCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Water Temp (°C)')),
-              TextField(controller: gainCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: s.tr('Daily Gain (FCFA)', 'Gain du jour (FCFA)'))),
-              TextField(controller: lossCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: s.tr('Daily Loss (FCFA)', 'Perte du jour (FCFA)'))),
+              TextField(
+                controller: feedCtrl,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText: s.tr('Feed Bought / Given (kg)', 'Aliment (kg)'),
+                ),
+              ),
+              TextField(
+                controller: weightGainCtrl,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText: s.tr('Fish Weight Gain (kg)', 'Gain de poids (kg)'),
+                  helperText: s.tr('Used to calculate live FCR', 'Utilisé pour le calcul du FCR'),
+                ),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: fishAddedCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: s.tr('Fish Added', 'Ajoutés'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: fishSoldCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: s.tr('Fish Sold', 'Vendus'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: fishDeadCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: s.tr('Dead', 'Morts'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: phCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: const InputDecoration(labelText: 'pH'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: tempCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(
+                        labelText: s.tr('Temp (°C)', 'Temp (°C)'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: gainCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(
+                        labelText: s.tr('Gain (FCFA)', 'Gain (FCFA)'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: lossCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(
+                        labelText: s.tr('Loss (FCFA)', 'Perte (FCFA)'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              TextField(
+                controller: noteCtrl,
+                decoration: InputDecoration(
+                  labelText: s.tr('Note (optional)', 'Note (optionnel)'),
+                ),
+              ),
             ],
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: Text(s.tr('Cancel', 'Annuler'))),
-          FilledButton(
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(s.tr('Cancel', 'Annuler')),
+          ),
+          ElevatedButton(
             onPressed: () {
-              s.addDailyEntry(
-                project.id,
-                DailyEntry(
-                  id: DateTime.now().millisecondsSinceEpoch.toString(),
-                  date: DateTime.now(),
-                  fishAdded: int.tryParse(addedCtrl.text) ?? 0,
-                  fishSold: int.tryParse(soldCtrl.text) ?? 0,
-                  fishDead: int.tryParse(deadCtrl.text) ?? 0,
-                  feedKgBought: double.tryParse(feedCtrl.text) ?? 0,
-                  phLevel: double.tryParse(phCtrl.text) ?? project.targetPh,
-                  temperatureC: double.tryParse(tempCtrl.text) ?? project.targetTempC,
-                  dailyGain: double.tryParse(gainCtrl.text) ?? 0,
-                  dailyLoss: double.tryParse(lossCtrl.text) ?? 0,
-                ),
+              final entry = DailyEntry(
+                id: DateTime.now().millisecondsSinceEpoch.toString(),
+                date: DateTime.now(),
+                feedKgBought: double.tryParse(feedCtrl.text) ?? 0,
+                fishWeightGainKg: double.tryParse(weightGainCtrl.text) ?? 0,
+                fishAdded: int.tryParse(fishAddedCtrl.text) ?? 0,
+                fishSold: int.tryParse(fishSoldCtrl.text) ?? 0,
+                fishDead: int.tryParse(fishDeadCtrl.text) ?? 0,
+                phLevel: double.tryParse(phCtrl.text) ?? project.targetPh,
+                temperatureC: double.tryParse(tempCtrl.text) ?? project.targetTempC,
+                dailyGain: double.tryParse(gainCtrl.text) ?? 0,
+                dailyLoss: double.tryParse(lossCtrl.text) ?? 0,
+                note: noteCtrl.text.trim(),
               );
-              Navigator.pop(context);
+
+              setState(() {
+                project.entries.insert(0, entry);
+              });
+              Navigator.pop(ctx);
             },
             child: Text(s.tr('Save', 'Enregistrer')),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _MiniMetric extends StatelessWidget {
+  final String label;
+  final String value;
+  const _MiniMetric({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(value, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        Text(label, style: Theme.of(context).textTheme.bodySmall),
+      ],
     );
   }
 }
